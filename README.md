@@ -1,0 +1,314 @@
+<p align="center">
+  <img src="docs/screenshots/icon.png" width="300" alt="App icon">
+</p>
+
+<h1 align="center">BMW Maintenance</h1>
+
+<p align="center">
+  An Android maintenance log for a 2014 BMW 320d (F30, N47 diesel, ZF 8-speed automatic).<br>
+  Distance-based service reminders, fuel tracking, tyres, documents and a model-specific advice guide.
+</p>
+
+---
+
+## Contents
+
+- [Screenshots](#screenshots)
+- [Install](#install)
+- [Features](#features)
+- [How it works](#how-it-works)
+  - [Odometer and mileage estimate](#odometer-and-mileage-estimate)
+  - [Maintenance schedule](#maintenance-schedule)
+  - [Reminders](#reminders)
+  - [Entries](#entries)
+  - [Fuel consumption and statistics](#fuel-consumption-and-statistics)
+  - [Tyres](#tyres)
+  - [Documents](#documents)
+  - [Advice guide](#advice-guide)
+  - [Language](#language)
+  - [Data and backup](#data-and-backup)
+- [Default maintenance intervals](#default-maintenance-intervals)
+- [Building from source](#building-from-source)
+- [Project structure](#project-structure)
+- [Known limitations](#known-limitations)
+- [Disclaimer](#disclaimer)
+
+---
+
+## Screenshots
+
+| Overview | Maintenance | My car | Advice |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/screenshots/01-overview.png" width="200"> | <img src="docs/screenshots/03-schedule.png" width="200"> | <img src="docs/screenshots/04-car.png" width="200"> | <img src="docs/screenshots/05-advice.png" width="200"> |
+
+| Oil change entry | Tyre entry | First launch | Overview (French) |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/screenshots/09-form-oil.png" width="200"> | <img src="docs/screenshots/12-form-tyres.png" width="200"> | <img src="docs/screenshots/08-onboarding.png" width="200"> | <img src="docs/screenshots/02-overview-fr.png" width="200"> |
+
+Screenshots use sample fuel, tyre and document data.
+
+---
+
+## Install
+
+1. Download [`release/BMW-Maintenance-v1.2.apk`](release/BMW-Maintenance-v1.2.apk) on the phone.
+2. Open it and allow installation from that source when Android asks.
+3. On first launch, enter the current odometer reading and, optionally, the odometer at the last gearbox service.
+4. Allow notifications so reminders can be delivered.
+5. Log the most recent services with the **+** button. The log starts empty: each schedule item shows *No record* until a service that includes it is logged, or a *Done before log at* value is set.
+
+Requirements: Android 13 (API 33) or later.
+
+Updates install over the previous version and keep all data, provided they are signed with the same key.
+
+---
+
+## Features
+
+| Area | What it does |
+|---|---|
+| **Overview** | Current odometer, next oil change, items due next, recent history, statistics |
+| **Maintenance** | 20 built-in items grouped by status (overdue, due soon, up to date, no record), plus custom items |
+| **My car** | Vehicle details, front and rear tyre sets, insurance / technical inspection / vignette expiry dates |
+| **Advice** | Guide to the known weak points and good practice for this model |
+| **Entries** | Fuel, oil change, service / repair, tyres, paperwork |
+| **Reminders** | Distance-based heads-ups for maintenance, date-based reminders for documents, weekly odometer prompt |
+| **Language** | English and French, switchable at any time |
+| **Backup** | Export and import of all data as a JSON file |
+
+Interface: dark theme with BMW blue accents, large-title pages, translucent tab bar, bottom sheets for entry forms, spring-based motion and press feedback.
+
+---
+
+## How it works
+
+### Odometer and mileage estimate
+
+- Every entry that includes a kilometre value counts as an odometer reading (fuel, oil change, service, tyres, manual readings).
+- The **last reading** is the highest kilometre value logged.
+- Between readings, the app **estimates** the current mileage from the average daily distance:
+  - The average uses readings from up to 400 days before the last one.
+  - It requires at least 14 days and a positive distance between the first and last reading in that window.
+  - Estimate = last reading + average km/day × days since the last reading.
+- With fewer than two readings at least 14 days apart, the last reading is used as is.
+- Estimated values are shown with a `≈` prefix. Saving any reading replaces the estimate with the actual value.
+- Readings lower than the last recorded value are flagged in forms and rejected in the odometer sheet.
+
+### Maintenance schedule
+
+Each item has an interval in kilometres, a type (replacement or inspection) and an optional *key check* flag.
+
+**Last done** is the highest odometer among:
+- entries that list the item as completed, and
+- a manual value, *Done before log at*, for work carried out before the log was started (for example, the last gearbox service).
+
+**Next due** = last done + interval. **Remaining** = next due − current mileage (actual or estimated).
+
+| Status | Condition | Colour |
+|---|---|---|
+| Overdue | remaining ≤ 0 km | Red |
+| Due soon | remaining ≤ 1,000 km | Amber |
+| Up to date | remaining > 1,000 km | Green |
+| No record | no last-done value | Grey |
+| Reminders off | item disabled | Grey |
+
+Items are completed by:
+- an **oil change** entry, which always completes *Engine oil & filter*, plus any extra items ticked under *Also done*;
+- a **service** entry, with the items ticked under *Work done*;
+- a **tyre** entry: rotation completes *Tyre rotation*, alignment completes *Balancing & alignment*, and new tyres can also complete alignment;
+- **Log as done…** in an item's detail sheet, which opens a prefilled service entry.
+
+Intervals, the manual last-done value and reminders can be changed per item. Custom items can be added and deleted.
+
+### Reminders
+
+A background check runs about every 12 hours, and also when the app opens and after each entry is saved.
+
+| Type | Trigger |
+|---|---|
+| Maintenance | 1,000 km, 500 km and 200 km before due, and when due |
+| Documents | 30 days, 7 days and 1 day before expiry, on the day, and after expiry |
+| Odometer | When no reading has been logged for 7 days; at most once every 7 days |
+
+- Each threshold fires once per due point. When several thresholds are crossed at once, a single notification is sent.
+- Logging the work moves the due point and starts a new set of reminders.
+- Maintenance reminders are distance-based only; there are no time limits on maintenance items.
+- If notifications are not allowed, pending reminders are kept and sent once permission is granted.
+- Tapping the odometer reminder opens the odometer sheet directly.
+
+### Entries
+
+All entries have a date, optional cost (MAD), garage and notes. Tap any history row to edit or delete it.
+
+| Type | Fields |
+|---|---|
+| Fuel | Odometer, litres, total paid, full tank on/off (price per litre is calculated) |
+| Oil change | Odometer, cost, oil brand, spec (default BMW LL-04), viscosity (default 5W-30), quantity (default 5.2 L), oil filter, additional items done |
+| Service / repair | Odometer, cost, items from the schedule, free-text description |
+| Tyres | Action (new, rotation, alignment, tread check), axle, brand and model, size, DOT code, tread depth, cost |
+| Paperwork | Document (insurance, technical inspection, vignette), valid-until date, cost |
+
+### Fuel consumption and statistics
+
+Consumption uses the **full-to-full** method:
+
+1. Fill-ups are sorted by odometer.
+2. Litres are accumulated from one full-tank entry to the next, including any partial fills in between.
+3. Consumption for that segment = litres ÷ distance × 100.
+4. The average is total litres ÷ total distance over all complete segments.
+
+At least two full-tank entries are needed. Partial fills before the first full tank are ignored.
+
+| Statistic | Calculation |
+|---|---|
+| Spent this year | Sum of all costs dated in the current calendar year |
+| Consumption | Full-to-full average in L/100 km, with the latest segment |
+| Fuel cost / km | Fuel cost ÷ distance over complete full-to-full segments with known costs |
+| Running cost / km | All costs in the last 12 months ÷ distance covered in that period (needs at least 500 km) |
+
+### Tyres
+
+Tyres are tracked per axle.
+
+- **New tyres** sets the front, rear or both sets: brand, size, DOT code, fitting odometer and initial tread.
+- **Rotation** swaps the front and rear sets.
+- **Tread check** updates the tread depth of the chosen axle.
+- **DOT age** is read from the last four digits (week and year of manufacture).
+- Tread is shown green from 4 mm, amber from 3 to 4 mm, red below 3 mm. Tyres six years old or more are highlighted.
+
+### Documents
+
+Insurance, technical inspection (visite technique) and vignette each show their latest valid-until date and the days remaining. Renewing a document is a new paperwork entry; the latest expiry date is used.
+
+### Advice guide
+
+Ten sections specific to the 320d F30 with the N47 engine, each marked *Key point*, *Watch* or *Routine*:
+
+timing chain · engine oil · EGR and swirl flaps · particulate filter · ZF 8HP gearbox · front suspension bushings · run-flat tyres · brakes · cooling · driving habits
+
+Each section lists warning signs and recommended actions, and links to the matching schedule item. Every built-in schedule item also shows a short tip in its detail sheet.
+
+### Language
+
+English and French cover the whole interface, the advice guide, item names and notifications. The language is chosen on first launch and can be changed in **Settings**.
+
+### Data and backup
+
+- All data stays on the device, in a single JSON file in the app's private storage. No account or network access is used.
+- **Settings → Export backup** saves a `bmw-maintenance-backup-YYYY-MM-DD.json` file to any location (Drive, Downloads, USB storage).
+- **Settings → Import backup** reads such a file and, after confirmation, **replaces** all current data.
+- Backups from older versions are completed automatically with any built-in items they lack.
+
+---
+
+## Default maintenance intervals
+
+| Item | Type | Interval | Key check |
+|---|---|---:|:---:|
+| Engine oil & filter | Replacement | 10,000 km | ✓ |
+| Timing chain check | Inspection | 10,000 km | ✓ |
+| EGR valve, cooler & swirl flaps | Inspection | 40,000 km | ✓ |
+| Particulate filter (DPF) check | Inspection | 20,000 km | |
+| Air filter | Replacement | 30,000 km | |
+| Fuel filter | Replacement | 40,000 km | |
+| Cabin filter | Replacement | 20,000 km | |
+| ZF 8HP gearbox fluid & pan | Replacement | 80,000 km | |
+| Brake fluid | Replacement | 40,000 km | |
+| Front brake pads | Replacement | 40,000 km | |
+| Rear brake pads | Replacement | 50,000 km | |
+| Brake discs check | Inspection | 20,000 km | |
+| Front tension strut bushings | Inspection | 20,000 km | |
+| Balancing & alignment | Replacement | 10,000 km | |
+| Tyre rotation | Replacement | 10,000 km | |
+| Coolant | Replacement | 80,000 km | |
+| Accessory belt & tensioner | Replacement | 100,000 km | |
+| Glow plugs | Replacement | 100,000 km | |
+| Rear differential oil | Replacement | 100,000 km | |
+| Battery check | Inspection | 20,000 km | |
+
+These are starting values for a high-mileage car and can be edited in the app. The 10,000 km oil interval is shorter than BMW's long-life interval to protect the N47 timing chain. The gearbox interval follows ZF's recommendation of 80,000–100,000 km.
+
+---
+
+## Building from source
+
+**Requirements:** JDK 17, Android SDK with platform 35 and build-tools 35.0.0.
+
+```bash
+# Point Gradle to the SDK
+echo "sdk.dir=/path/to/android-sdk" > local.properties
+
+# Debug build
+./gradlew :app:assembleDebug
+
+# Unit tests (schedule, reminders, fuel, tyres, backup)
+./gradlew :app:testDebugUnitTest
+
+# Re-render screenshots into app/build/shots (Robolectric + Roborazzi)
+./gradlew :app:recordRoborazziDebug
+```
+
+**Signed release build.** Create `keystore.properties` in the project root (it is git-ignored):
+
+```properties
+storeFile=../your-release.jks
+storePassword=…
+keyAlias=…
+keyPassword=…
+```
+
+Then run `./gradlew :app:assembleRelease`. Without this file, the release build is produced unsigned.
+
+**Stack:** Kotlin 2.0, Jetpack Compose (Material 3), kotlinx.serialization, WorkManager. Release builds use R8 code shrinking.
+
+---
+
+## Project structure
+
+```
+app/src/main/java/com/carnet/app/
+├── MainActivity.kt          Activity, application class, actions (save, export, import, permissions)
+├── data/
+│   ├── Model.kt             Entry, ScheduleItem, Settings, AppData
+│   ├── Catalog.kt           Built-in items, intervals, tips; pre-loaded history
+│   ├── Advice.kt            Advice guide content (EN/FR)
+│   └── Repo.kt              JSON storage, export and import
+├── logic/
+│   ├── Engine.kt            Mileage estimate, statuses, reminders, fuel, tyres, statistics
+│   └── Fmt.kt               Number, distance, currency and date formatting
+├── notify/
+│   └── Reminders.kt         Notification channel, periodic worker, reminder posting
+└── ui/
+    ├── Theme.kt             Colours, type scale, EN/FR helper
+    ├── Components.kt        Cards, rows, segmented control, form fields, press feedback
+    ├── App.kt               Navigation, tab bar, large-title pages
+    ├── Overview.kt          Overview tab
+    ├── Schedule.kt          Maintenance tab, item detail, custom items
+    ├── Car.kt               My car tab and advice tab
+    ├── Forms.kt             Bottom sheets, entry forms, odometer, date picker
+    ├── Settings.kt          Settings, history, first launch
+    └── Labels.kt            Icons, colours and titles per entry type
+
+app/src/test/java/com/carnet/app/
+├── EngineTest.kt            11 logic tests
+└── ScreenshotTest.kt        Rendered screen captures
+
+release/                     Signed APK
+docs/screenshots/            Images used in this file
+```
+
+The package name `com.carnet.app` is kept so that new versions install over existing ones.
+
+---
+
+## Known limitations
+
+- Verified with unit tests and rendered screenshots. Notification delivery, the system date picker and the backup file picker have not been tested on a physical device.
+- Maintenance reminders are distance-based only. Items that age with time (brake fluid, coolant) need attention if the car is driven little.
+- Costs are recorded in MAD only.
+
+---
+
+## Disclaimer
+
+Independent personal project, not affiliated with or endorsed by BMW AG. BMW is a registered trademark of BMW AG. Maintenance guidance in the app is general information; follow the advice of a qualified workshop for the specific vehicle.

@@ -1,0 +1,4 @@
+-keep class com.carnet.app.data.** { *; }
+-keep class com.carnet.app.notify.** { *; }
+-keepattributes *Annotation*, InnerClasses, Signature, RuntimeVisibleAnnotations
+-dontwarn org.slf4j.**
