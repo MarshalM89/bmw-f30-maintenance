@@ -27,6 +27,7 @@
   - [Advice guide](#advice-guide)
   - [Language](#language)
   - [Data and backup](#data-and-backup)
+  - [Entries file format](#entries-file-format)
 - [Default maintenance intervals](#default-maintenance-intervals)
 - [Building from source](#building-from-source)
 - [Project structure](#project-structure)
@@ -51,7 +52,7 @@ Screenshots use sample fuel, tyre and document data.
 
 ## Install
 
-1. Download [`release/BMW-Maintenance-v1.2.apk`](release/BMW-Maintenance-v1.2.apk) on the phone.
+1. Download [`release/BMW-Maintenance-v1.3.apk`](release/BMW-Maintenance-v1.3.apk) on the phone.
 2. Open it and allow installation from that source when Android asks.
 3. On first launch, enter the current odometer reading and, optionally, the odometer at the last gearbox service.
 4. Allow notifications so reminders can be delivered.
@@ -197,7 +198,67 @@ English and French cover the whole interface, the advice guide, item names and n
 - All data stays on the device, in a single JSON file in the app's private storage. No account or network access is used.
 - **Settings → Export backup** saves a `bmw-maintenance-backup-YYYY-MM-DD.json` file to any location (Drive, Downloads, USB storage).
 - **Settings → Import backup** reads such a file and, after confirmation, **replaces** all current data.
+- **Settings → Add entries from file** reads an entries file (or a backup) and **adds** its entries to the current data, after showing how many are new and how many are updates. An entry whose `id` already exists is replaced, so importing the same file twice does not create duplicates.
 - Backups from older versions are completed automatically with any built-in items they lack.
+
+### Entries file format
+
+Files for **Add entries from file** contain a list of entries:
+
+```json
+{
+  "format": "bmw-maintenance-entries",
+  "version": 1,
+  "entries": [
+    {
+      "id": "2026-03-14-oil",
+      "type": "OIL",
+      "date": "2026-03-14",
+      "km": 270000,
+      "cost": 950,
+      "garage": "Garage name",
+      "oilBrand": "Castrol Edge",
+      "oilSpec": "BMW LL-04",
+      "oilViscosity": "5W-30",
+      "oilLitres": 5.2,
+      "itemsDone": ["oil", "air_filter", "cabin_filter"]
+    },
+    {
+      "id": "2026-05-02-tyres",
+      "type": "TYRES",
+      "date": "2026-05-02",
+      "km": 272500,
+      "tyreAction": "NEW",
+      "axle": "FRONT",
+      "tyreBrand": "Pirelli Cinturato P7",
+      "tyreSize": "225/50 R17 RFT",
+      "tyreDot": "1225",
+      "treadMm": 8,
+      "itemsDone": ["alignment"]
+    }
+  ]
+}
+```
+
+A bare JSON array of entries, or a full backup file, is also accepted.
+
+| Field | Used by | Notes |
+|---|---|---|
+| `id` | all | Required. Unique text; re-importing the same `id` updates the entry |
+| `type` | all | Required. `FUEL`, `OIL`, `SERVICE`, `TYRES`, `PAPER`, `ODOMETER` |
+| `date` | all | Required. `YYYY-MM-DD` |
+| `km` | all except `PAPER` | Odometer at the time of the entry |
+| `cost` | all | Amount in MAD |
+| `title`, `notes`, `garage` | all | Free text (`title` is the description of a service) |
+| `itemsDone` | `OIL`, `SERVICE`, `TYRES` | Schedule item ids completed (see below); unknown ids are ignored. An oil change should include `oil` |
+| `litres`, `fullTank` | `FUEL` | `fullTank` defaults to `true` |
+| `oilBrand`, `oilSpec`, `oilViscosity`, `oilLitres`, `filterBrand` | `OIL` | |
+| `tyreAction` | `TYRES` | `NEW`, `ROTATION`, `ALIGNMENT`, `TREAD` |
+| `axle` | `TYRES` | `FRONT`, `REAR`, `BOTH` |
+| `tyreBrand`, `tyreSize`, `tyreDot`, `treadMm` | `TYRES` | `tyreDot` is the last four digits (week + year) |
+| `paperKind`, `validUntil` | `PAPER` | `INSURANCE`, `INSPECTION`, `VIGNETTE`; `validUntil` as `YYYY-MM-DD` |
+
+Schedule item ids: `oil`, `timing_chain`, `egr`, `dpf`, `air_filter`, `fuel_filter`, `cabin_filter`, `gearbox`, `brake_fluid`, `front_pads`, `rear_pads`, `discs`, `silentblocs`, `alignment`, `rotation`, `coolant`, `belt`, `glow_plugs`, `diff_oil`, `battery`.
 
 ---
 
@@ -290,7 +351,7 @@ app/src/main/java/com/carnet/app/
     └── Labels.kt            Icons, colours and titles per entry type
 
 app/src/test/java/com/carnet/app/
-├── EngineTest.kt            11 logic tests
+├── EngineTest.kt            14 logic tests
 └── ScreenshotTest.kt        Rendered screen captures
 
 release/                     Signed APK

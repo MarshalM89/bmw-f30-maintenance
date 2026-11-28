@@ -72,6 +72,7 @@ class MainActivity : ComponentActivity() {
         var today by remember { mutableStateOf(LocalDate.now()) }
         var notifAllowed by remember { mutableStateOf(Reminders.canPost(this)) }
         var pendingImport by remember { mutableStateOf<AppData?>(null) }
+        var pendingMerge by remember { mutableStateOf<List<Entry>?>(null) }
 
         LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
             today = LocalDate.now()
@@ -94,6 +95,14 @@ class MainActivity : ComponentActivity() {
                 val d = repo.readBackup(uri)
                 if (d == null) toast(data.settings.lang, "Not a valid backup file", "Fichier de sauvegarde invalide")
                 else pendingImport = d
+            }
+        }
+
+        val entriesImporter = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) {
+                val list = repo.readEntries(uri)
+                if (list == null) toast(data.settings.lang, "No entries found in this file", "Aucune entrée trouvée dans ce fichier")
+                else pendingMerge = list
             }
         }
 
@@ -130,11 +139,37 @@ class MainActivity : ComponentActivity() {
                 }
                 override fun exportData() = exporter.launch("bmw-maintenance-backup-${LocalDate.now()}.json")
                 override fun importData() = importer.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
+                override fun importEntries() = entriesImporter.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
                 override fun requestNotifications() = permission.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
         }
 
         CarnetRoot(data, today, actions, openOdometer = openOdometer, onOdometerHandled = { openOdometer = false })
+
+        pendingMerge?.let { list ->
+            androidx.compose.runtime.CompositionLocalProvider(LocalLang provides data.settings.lang) {
+                com.carnet.app.ui.CarnetTheme {
+                    val fr = data.settings.lang == "fr"
+                    val existing = data.entries.map { it.id }.toSet()
+                    val updated = list.count { it.id in existing }
+                    val added = list.size - updated
+                    ConfirmDialog(
+                        title = if (fr) "Ajouter ${list.size} entrées ?" else "Add ${list.size} entries?",
+                        text = if (fr) "$added nouvelles, $updated mises à jour. Les autres données sont conservées."
+                        else "$added new, $updated updated. Everything else is kept.",
+                        confirm = if (fr) "Ajouter" else "Add",
+                        confirmColor = com.carnet.app.ui.C.blueText,
+                        onConfirm = {
+                            repo.mergeEntries(list)
+                            pendingMerge = null
+                            checkReminders()
+                            toast(data.settings.lang, "Entries added", "Entrées ajoutées")
+                        },
+                        onDismiss = { pendingMerge = null },
+                    )
+                }
+            }
+        }
 
         pendingImport?.let { incoming ->
             androidx.compose.runtime.CompositionLocalProvider(LocalLang provides data.settings.lang) {

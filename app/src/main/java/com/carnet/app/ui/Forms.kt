@@ -108,13 +108,13 @@ fun ColumnScope.SheetBody(content: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-fun ConfirmDialog(title: String, text: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+fun ConfirmDialog(title: String, text: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit, confirmColor: androidx.compose.ui.graphics.Color = C.red) {
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = C.surface2,
         title = { Text(title, style = T.headline) },
         text = { Text(text, style = T.callout.copy(color = C.text2)) },
-        confirmButton = { TextAction(confirm, color = C.red, style = T.headline, onClick = onConfirm) },
+        confirmButton = { TextAction(confirm, color = confirmColor, style = T.headline, onClick = onConfirm) },
         dismissButton = { TextAction(tr("Cancel", "Annuler"), onClick = onDismiss) },
     )
 }

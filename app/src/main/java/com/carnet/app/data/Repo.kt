@@ -5,6 +5,8 @@ import android.net.Uri
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
 import java.io.File
 
 class Repo private constructor(private val ctx: Context) {
@@ -40,6 +42,14 @@ class Repo private constructor(private val ctx: Context) {
 
     fun replaceWith(d: AppData) = update { d }
 
+    /** Reads an entries file (or a full backup) for merging; null if unreadable. */
+    fun readEntries(uri: Uri): List<Entry>? = runCatching {
+        val text = ctx.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() } ?: return null
+        parseEntries(text)
+    }.getOrNull()
+
+    fun mergeEntries(list: List<Entry>) = update { merge(it, list) }
+
     companion object {
         val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true }
 
@@ -49,6 +59,29 @@ class Repo private constructor(private val ctx: Context) {
                 items = Catalog.ensureItems(d.items),
                 entries = d.entries.filterNot { it.id.startsWith(Seed.LEGACY_PREFIX) },
             )
+        }
+
+        /**
+         * Accepts {"entries": [...]} (entries file or full backup) or a bare JSON array of entries.
+         * Returns null when the text has no usable entries.
+         */
+        fun parseEntries(text: String): List<Entry>? = runCatching {
+            val arr = when (val el = json.parseToJsonElement(text)) {
+                is JsonArray -> el
+                is JsonObject -> el["entries"] as? JsonArray
+                else -> null
+            } ?: return null
+            arr.map { json.decodeFromJsonElement(Entry.serializer(), it) }
+                .filterNot { it.id.startsWith(Seed.LEGACY_PREFIX) }
+                .takeIf { it.isNotEmpty() }
+        }.getOrNull()
+
+        /** Adds entries; an entry with an existing id replaces it. Unknown schedule item ids are dropped. */
+        fun merge(d: AppData, list: List<Entry>): AppData {
+            val known = d.items.map { it.id }.toSet()
+            val incoming = list.associateBy { it.id }.values.map { e -> e.copy(itemsDone = e.itemsDone.filter { it in known }.distinct()) }
+            val ids = incoming.map { it.id }.toSet()
+            return d.copy(entries = d.entries.filter { it.id !in ids } + incoming)
         }
 
         @Volatile private var instance: Repo? = null

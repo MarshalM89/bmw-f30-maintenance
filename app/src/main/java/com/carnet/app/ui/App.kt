@@ -77,6 +77,7 @@ interface Actions {
     fun finishOnboarding(lang: String, km: Int, gearboxKm: Int?)
     fun exportData()
     fun importData()
+    fun importEntries()
     fun requestNotifications()
 }
 
@@ -92,6 +93,7 @@ object NoActions : Actions {
     override fun finishOnboarding(lang: String, km: Int, gearboxKm: Int?) {}
     override fun exportData() {}
     override fun importData() {}
+    override fun importEntries() {}
     override fun requestNotifications() {}
 }
 

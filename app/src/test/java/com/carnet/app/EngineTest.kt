@@ -157,6 +157,31 @@ class EngineTest {
         assertFalse(Engine.needsNudge(old.copy(lastNudge = today.minusDays(2).toString()), today))
     }
 
+    @Test fun entriesFileMergesWithoutDuplicates() {
+        val file = """
+            {"format":"bmw-maintenance-entries","version":1,"entries":[
+              {"id":"m1","type":"OIL","date":"2026-01-10","km":270000,"cost":900,"itemsDone":["oil","cabin_filter","not_an_item"],"oilBrand":"Motul"},
+              {"id":"m2","type":"SERVICE","date":"2026-02-01","km":271000,"title":"Injector seals","itemsDone":["egr"]}
+            ]}
+        """.trimIndent()
+        val list = Repo.parseEntries(file)!!
+        assertEquals(2, list.size)
+        val base = withHistory()
+        val once = Repo.merge(base, list)
+        assertEquals(base.entries.size + 2, once.entries.size)
+        assertEquals(listOf("oil", "cabin_filter"), once.entries.first { it.id == "m1" }.itemsDone)
+        assertEquals(271_000, Engine.itemStatus(once, once.items.first { it.id == "egr" }, today).lastKm)
+        // Re-importing an edited file updates instead of duplicating
+        val twice = Repo.merge(once, list.map { if (it.id == "m1") it.copy(cost = 950.0) else it })
+        assertEquals(once.entries.size, twice.entries.size)
+        assertEquals(950.0, twice.entries.first { it.id == "m1" }.cost!!, 0.0)
+        // Bare arrays and full backups are accepted; junk is not
+        assertEquals(2, Repo.parseEntries(Repo.json.encodeToString(kotlinx.serialization.builtins.ListSerializer(Entry.serializer()), list))!!.size)
+        assertEquals(once.entries.size, Repo.parseEntries(Repo.json.encodeToString(AppData.serializer(), once))!!.size)
+        assertNull(Repo.parseEntries("{\"hello\":1}"))
+        assertNull(Repo.parseEntries("not json"))
+    }
+
     @Test fun backupRoundTripRestoresMissingItems() {
         val d = withHistory().plus(odo(272_000))
         val text = Repo.json.encodeToString(AppData.serializer(), d.copy(items = d.items.drop(3)))
