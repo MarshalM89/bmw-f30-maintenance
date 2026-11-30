@@ -209,6 +209,7 @@ fun EntryRow(e: Entry, data: AppData, lang: String, divider: Boolean, onClick: (
         tint = Labels.typeColor(e.type),
         trailing = e.cost?.let { Fmt.mad(it) },
         divider = divider,
+        extra = if (e.photos.isNotEmpty()) ({ PhotoPreviewRow(e.photos) }) else null,
         onClick = onClick,
     )
 }

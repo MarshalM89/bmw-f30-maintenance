@@ -79,13 +79,13 @@ fun SettingsScreen(data: AppData, actions: Actions, onBack: () -> Unit) {
                 ListRow(tr("Import backup", "Importer une sauvegarde"), icon = Icons.Rounded.Download, tint = C.blueText, chevron = true, divider = false, onClick = { actions.importData() })
             }
             FootNote(tr(
-                "Adding entries from a file keeps everything already in the app; an entry imported again is updated, not duplicated. Backups are JSON files you can keep in Drive, email or a USB key. Importing a backup replaces everything in the app.",
-                "L'ajout d'entrées depuis un fichier conserve toutes les données existantes ; une entrée importée à nouveau est mise à jour, sans doublon. Les sauvegardes sont des fichiers JSON à garder sur Drive, par e-mail ou sur une clé USB. L'import d'une sauvegarde remplace toutes les données de l'application."
+                "Adding entries from a file keeps everything already in the app; an entry imported again is updated, not duplicated. Backups are .zip files containing your data and photos, to keep in Drive, email or a USB key. Importing a backup replaces everything in the app.",
+                "L'ajout d'entrées depuis un fichier conserve toutes les données existantes ; une entrée importée à nouveau est mise à jour, sans doublon. Les sauvegardes sont des fichiers .zip contenant vos données et photos, à garder sur Drive, par e-mail ou sur une clé USB. L'import d'une sauvegarde remplace toutes les données de l'application."
             ))
         }
         item {
             Spacer(Modifier.height(24.dp))
-            Text("BMW Maintenance 1.3 · ${data.entries.count { it.type != EntryType.ODOMETER }} " + tr("entries", "entrées"), style = T.caption, modifier = Modifier.padding(start = 4.dp))
+            Text("BMW Maintenance 1.4 · ${data.entries.count { it.type != EntryType.ODOMETER }} " + tr("entries", "entrées"), style = T.caption, modifier = Modifier.padding(start = 4.dp))
         }
     }
 }

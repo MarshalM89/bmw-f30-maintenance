@@ -28,27 +28,40 @@ class Repo private constructor(private val ctx: Context) {
         tmp.renameTo(file)
     }
 
+    /** Exports data and photos as a zip backup. */
     fun exportTo(uri: Uri) {
-        ctx.contentResolver.openOutputStream(uri, "wt")?.use {
-            it.write(json.encodeToString(AppData.serializer(), _data.value).toByteArray())
-        } ?: error("Cannot open file")
+        ctx.contentResolver.openOutputStream(uri, "wt")?.use { Backup.writeZip(ctx, _data.value, it) } ?: error("Cannot open file")
     }
 
-    /** Reads a backup; returns null if the file is not a valid Carnet backup. */
-    fun readBackup(uri: Uri): AppData? = runCatching {
-        val text = ctx.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() } ?: return null
-        decode(text)
+    /** Reads a .zip backup or a JSON file; photos are unpacked into a staging folder. */
+    fun readIncoming(uri: Uri): Incoming? = runCatching {
+        ctx.contentResolver.openInputStream(uri)?.use { Backup.read(it, File(ctx.cacheDir, "import")) }
     }.getOrNull()
 
-    fun replaceWith(d: AppData) = update { d }
+    fun replaceWith(d: AppData, incoming: Incoming) {
+        Backup.restorePhotos(ctx, incoming)
+        update { d }
+        Photos.sweep(ctx, _data.value)
+    }
 
-    /** Reads an entries file (or a full backup) for merging; null if unreadable. */
-    fun readEntries(uri: Uri): List<Entry>? = runCatching {
-        val text = ctx.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() } ?: return null
-        parseEntries(text)
-    }.getOrNull()
+    fun mergeEntries(list: List<Entry>, incoming: Incoming) {
+        update { merge(it, list) }
+        Backup.adoptPhotos(ctx, incoming, _data.value.entries.flatMap { it.photos })
+    }
 
-    fun mergeEntries(list: List<Entry>) = update { merge(it, list) }
+    fun saveEntry(e: Entry) {
+        val old = _data.value.entries.firstOrNull { it.id == e.id }
+        update { d -> d.copy(entries = d.entries.filter { it.id != e.id } + e) }
+        old?.photos?.filter { it !in e.photos }?.let { Photos.delete(ctx, it) }
+    }
+
+    fun deleteEntry(id: String) {
+        val old = _data.value.entries.firstOrNull { it.id == id }
+        update { d -> d.copy(entries = d.entries.filter { it.id != id }) }
+        old?.let { Photos.delete(ctx, it.photos) }
+    }
+
+    fun sweepPhotos() = Photos.sweep(ctx, _data.value)
 
     companion object {
         val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true }
@@ -79,7 +92,14 @@ class Repo private constructor(private val ctx: Context) {
         /** Adds entries; an entry with an existing id replaces it. Unknown schedule item ids are dropped. */
         fun merge(d: AppData, list: List<Entry>): AppData {
             val known = d.items.map { it.id }.toSet()
-            val incoming = list.associateBy { it.id }.values.map { e -> e.copy(itemsDone = e.itemsDone.filter { it in known }.distinct()) }
+            val current = d.entries.associateBy { it.id }
+            val incoming = list.associateBy { it.id }.values.map { e ->
+                val keep = current[e.id]?.photos.orEmpty()
+                e.copy(
+                    itemsDone = e.itemsDone.filter { it in known }.distinct(),
+                    photos = if (e.photos.isEmpty()) keep else e.photos,
+                )
+            }
             val ids = incoming.map { it.id }.toSet()
             return d.copy(entries = d.entries.filter { it.id !in ids } + incoming)
         }

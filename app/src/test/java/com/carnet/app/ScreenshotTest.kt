@@ -58,6 +58,7 @@ class ScreenshotTest {
                 Entry("f2", EntryType.FUEL, "2026-11-10", km = 283_850, litres = 20.0, cost = 262.0, fullTank = false),
                 Entry("f3", EntryType.FUEL, "2026-11-22", km = 284_480, litres = 36.5, cost = 474.5),
                 Entry("o", EntryType.ODOMETER, "2026-11-24", km = 284_620),
+                Entry("h", EntryType.SERVICE, "2026-11-25", km = 284_700, cost = 600.0, title = "Water hose replaced", photos = listOf("p1.jpg", "p2.jpg", "p3.jpg")),
                 Entry("p1", EntryType.PAPER, "2026-01-02", cost = 4200.0, paperKind = PaperKind.INSURANCE, validUntil = "2026-12-18"),
                 Entry("p2", EntryType.PAPER, "2026-01-20", cost = 700.0, paperKind = PaperKind.VIGNETTE, validUntil = "2027-01-31"),
                 Entry("t1", EntryType.TYRES, "2025-06-10", km = 255_000, tyreAction = TyreAction.NEW, axle = Axle.BOTH, tyreBrand = "Pirelli Cinturato P7", tyreSize = "225/50 R17 RFT", tyreDot = "1225", treadMm = 8.0),
@@ -67,9 +68,25 @@ class ScreenshotTest {
         )
     }
 
+    private fun samplePhotos() {
+        val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        listOf("p1.jpg" to 0xFF8A9BB0.toInt(), "p2.jpg" to 0xFF3A4A5E.toInt(), "p3.jpg" to 0xFFD9D4C7.toInt()).forEach { (n, c) ->
+            val b = android.graphics.Bitmap.createBitmap(800, 600, android.graphics.Bitmap.Config.ARGB_8888)
+            val cv = android.graphics.Canvas(b); cv.drawColor(c)
+            val pt = android.graphics.Paint().apply { color = 0xFF1C69D4.toInt(); strokeWidth = 40f }
+            cv.drawLine(0f, 0f, 800f, 600f, pt)
+            com.carnet.app.data.Photos.file(ctx, n).outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, it) }
+        }
+    }
+
     private fun shot(name: String) = rule.onRoot().captureRoboImage("build/shots/$name.png")
 
-    @Test fun overview() { rule.setContent { CarnetRoot(sample(), today, NoActions) }; shot("01-overview") }
+    @Test fun photoForm() {
+        samplePhotos()
+        val e = sample().entries.first { it.id == "h" }
+        form(Sheet.Form(EntryType.SERVICE, e)); shot("13-form-photos")
+    }
+    @Test fun overview() { samplePhotos(); rule.setContent { CarnetRoot(sample(), today, NoActions) }; shot("01-overview") }
     @Test fun overviewFr() { rule.setContent { CarnetRoot(sample("fr"), today, NoActions) }; shot("02-overview-fr") }
     @Test fun schedule() { rule.setContent { Wrap { CarnetMain(sample(), today, NoActions, startTab = 1) } }; shot("03-schedule") }
     @Test fun car() { rule.setContent { Wrap { CarnetMain(sample(), today, NoActions, startTab = 2) } }; shot("04-car") }

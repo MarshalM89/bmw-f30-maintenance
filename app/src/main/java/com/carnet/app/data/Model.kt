@@ -49,6 +49,8 @@ data class Entry(
     // Paperwork
     val paperKind: PaperKind? = null,
     val validUntil: String? = null,
+    /** Photo file names in the app's photo folder. */
+    val photos: List<String> = emptyList(),
 )
 
 /** A distance-based maintenance item. Built-in items take their name and tip from [Catalog]. */

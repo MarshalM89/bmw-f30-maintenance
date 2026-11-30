@@ -1,6 +1,16 @@
 package com.carnet.app.ui
 
+import android.net.Uri
 import android.view.HapticFeedbackConstants
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.FileProvider
+import com.carnet.app.data.Photos
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
@@ -208,6 +218,36 @@ fun ColumnScope.EntryForm(sh: Sheet.Form, data: AppData, today: LocalDate, actio
     var until by remember { mutableStateOf(ex?.validUntil?.let(Engine::date)) }
     var picking by remember { mutableStateOf<String?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var photos by remember { mutableStateOf(ex?.photos ?: emptyList()) }
+    val added = remember { mutableListOf<String>() }
+    var busy by remember { mutableStateOf(false) }
+    var viewer by remember { mutableStateOf<Int?>(null) }
+    var camUri by remember { mutableStateOf<Uri?>(null) }
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    fun addFrom(uris: List<Uri>, cleanup: (() -> Unit)? = null) {
+        if (uris.isEmpty()) return
+        busy = true
+        scope.launch {
+            val names = withContext(Dispatchers.IO) { uris.mapNotNull { Photos.importImage(ctx, it) }.also { cleanup?.invoke() } }
+            added += names
+            photos = photos + names
+            busy = false
+        }
+    }
+    val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(10)) { uris -> addFrom(uris) }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        val u = camUri
+        if (ok && u != null) addFrom(listOf(u)) { File(ctx.cacheDir, "camera").listFiles()?.forEach { it.delete() } }
+    }
+    fun openCamera() {
+        val f = File(ctx.cacheDir, "camera").apply { mkdirs() }.let { File(it, "shot-${System.currentTimeMillis()}.jpg") }
+        val u = FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", f)
+        camUri = u
+        runCatching { camera.launch(u) }
+    }
+    val cancel: () -> Unit = { Photos.delete(ctx, added); close() }
 
     val kmVal = Fmt.parseInt(km)
     val last = Engine.lastReading(data)
@@ -261,12 +301,13 @@ fun ColumnScope.EntryForm(sh: Sheet.Form, data: AppData, today: LocalDate, actio
             treadMm = if (type == EntryType.TYRES) Fmt.parseDouble(tread) else null,
             paperKind = if (type == EntryType.PAPER) pKind else null,
             validUntil = if (type == EntryType.PAPER) until?.toString() else null,
+            photos = photos,
         )
     }
 
     SheetBar(
         title = Labels.typeName(type, lang),
-        onCancel = close,
+        onCancel = cancel,
         saveLabel = tr("Save", "Enregistrer"),
         saveEnabled = valid,
         onSave = {
@@ -369,11 +410,31 @@ fun ColumnScope.EntryForm(sh: Sheet.Form, data: AppData, today: LocalDate, actio
         Spacer(Modifier.height(16.dp))
         Card { MultilineField(notes, { notes = it }, tr("Notes", "Notes")) }
 
+        SectionHeader(if (photos.isEmpty()) tr("Photos", "Photos") else "${tr("Photos", "Photos")} · ${photos.size}")
+        PhotoStrip(
+            photos, busy,
+            onCamera = { openCamera() },
+            onGallery = { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+            onOpen = { viewer = it },
+        )
+
         if (ex != null) {
             Spacer(Modifier.height(24.dp))
             Card { ListRow(tr("Delete entry", "Supprimer l'entrée"), titleColor = C.red, divider = false, onClick = { confirmDelete = true }) }
         }
         Spacer(Modifier.height(24.dp))
+    }
+
+    viewer?.let { start ->
+        PhotoViewer(
+            photos, start,
+            onDismiss = { viewer = null },
+            onRemove = { name ->
+                photos = photos - name
+                if (name in added) { added -= name; Photos.delete(ctx, listOf(name)) }
+                if (photos.isEmpty()) viewer = null
+            },
+        )
     }
 
     when (picking) {

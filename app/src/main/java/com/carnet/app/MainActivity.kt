@@ -24,6 +24,7 @@ import androidx.lifecycle.lifecycleScope
 import com.carnet.app.data.AppData
 import com.carnet.app.data.Entry
 import com.carnet.app.data.EntryType
+import com.carnet.app.data.Incoming
 import com.carnet.app.data.Repo
 import com.carnet.app.data.ScheduleItem
 import com.carnet.app.logic.Engine
@@ -54,6 +55,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         openOdometer = intent?.getBooleanExtra(Reminders.EXTRA_ODOMETER, false) == true
         val repo = Repo.get(this)
+        lifecycleScope.launch(Dispatchers.IO) { repo.sweepPhotos() }
         setContent { Root(repo) }
     }
 
@@ -71,8 +73,8 @@ class MainActivity : ComponentActivity() {
         val data by repo.data.collectAsStateWithLifecycle()
         var today by remember { mutableStateOf(LocalDate.now()) }
         var notifAllowed by remember { mutableStateOf(Reminders.canPost(this)) }
-        var pendingImport by remember { mutableStateOf<AppData?>(null) }
-        var pendingMerge by remember { mutableStateOf<List<Entry>?>(null) }
+        var pendingImport by remember { mutableStateOf<Pair<AppData, Incoming>?>(null) }
+        var pendingMerge by remember { mutableStateOf<Pair<List<Entry>, Incoming>?>(null) }
 
         LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
             today = LocalDate.now()
@@ -84,25 +86,33 @@ class MainActivity : ComponentActivity() {
             notifAllowed = Reminders.canPost(this)
             checkReminders()
         }
-        val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-            if (uri != null) {
+        val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+            if (uri != null) lifecycleScope.launch(Dispatchers.IO) {
                 val ok = runCatching { repo.exportTo(uri) }.isSuccess
-                toast(data.settings.lang, if (ok) "Backup saved" else "Export failed", if (ok) "Sauvegarde enregistrée" else "Échec de l'export")
+                launch(Dispatchers.Main) {
+                    toast(data.settings.lang, if (ok) "Backup saved" else "Export failed", if (ok) "Sauvegarde enregistrée" else "Échec de l'export")
+                }
             }
         }
         val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            if (uri != null) {
-                val d = repo.readBackup(uri)
-                if (d == null) toast(data.settings.lang, "Not a valid backup file", "Fichier de sauvegarde invalide")
-                else pendingImport = d
+            if (uri != null) lifecycleScope.launch(Dispatchers.IO) {
+                val inc = repo.readIncoming(uri)
+                val d = inc?.let { runCatching { Repo.decode(it.text) }.getOrNull() }
+                launch(Dispatchers.Main) {
+                    if (inc == null || d == null) toast(data.settings.lang, "Not a valid backup file", "Fichier de sauvegarde invalide")
+                    else pendingImport = d to inc
+                }
             }
         }
 
         val entriesImporter = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            if (uri != null) {
-                val list = repo.readEntries(uri)
-                if (list == null) toast(data.settings.lang, "No entries found in this file", "Aucune entrée trouvée dans ce fichier")
-                else pendingMerge = list
+            if (uri != null) lifecycleScope.launch(Dispatchers.IO) {
+                val inc = repo.readIncoming(uri)
+                val list = inc?.let { Repo.parseEntries(it.text) }
+                launch(Dispatchers.Main) {
+                    if (inc == null || list == null) toast(data.settings.lang, "No entries found in this file", "Aucune entrée trouvée dans ce fichier")
+                    else pendingMerge = list to inc
+                }
             }
         }
 
@@ -110,10 +120,10 @@ class MainActivity : ComponentActivity() {
             object : Actions {
                 override val notificationsAllowed: Boolean get() = notifAllowed
                 override fun saveEntry(e: Entry) {
-                    repo.update { d -> d.copy(entries = d.entries.filter { it.id != e.id } + e) }
+                    repo.saveEntry(e)
                     checkReminders()
                 }
-                override fun deleteEntry(id: String) = repo.update { d -> d.copy(entries = d.entries.filter { it.id != id }) }
+                override fun deleteEntry(id: String) = repo.deleteEntry(id)
                 override fun saveItem(item: ScheduleItem) {
                     repo.update { d ->
                         val exists = d.items.any { it.id == item.id }
@@ -137,16 +147,16 @@ class MainActivity : ComponentActivity() {
                     }
                     if (!Reminders.canPost(this@MainActivity)) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
                 }
-                override fun exportData() = exporter.launch("bmw-maintenance-backup-${LocalDate.now()}.json")
-                override fun importData() = importer.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
-                override fun importEntries() = entriesImporter.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
+                override fun exportData() = exporter.launch("bmw-maintenance-backup-${LocalDate.now()}.zip")
+                override fun importData() = importer.launch(arrayOf("application/json", "application/zip", "text/plain", "application/octet-stream"))
+                override fun importEntries() = entriesImporter.launch(arrayOf("application/json", "application/zip", "text/plain", "application/octet-stream"))
                 override fun requestNotifications() = permission.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
         }
 
         CarnetRoot(data, today, actions, openOdometer = openOdometer, onOdometerHandled = { openOdometer = false })
 
-        pendingMerge?.let { list ->
+        pendingMerge?.let { (list, inc) ->
             androidx.compose.runtime.CompositionLocalProvider(LocalLang provides data.settings.lang) {
                 com.carnet.app.ui.CarnetTheme {
                     val fr = data.settings.lang == "fr"
@@ -160,7 +170,7 @@ class MainActivity : ComponentActivity() {
                         confirm = if (fr) "Ajouter" else "Add",
                         confirmColor = com.carnet.app.ui.C.blueText,
                         onConfirm = {
-                            repo.mergeEntries(list)
+                            repo.mergeEntries(list, inc)
                             pendingMerge = null
                             checkReminders()
                             toast(data.settings.lang, "Entries added", "Entrées ajoutées")
@@ -171,7 +181,7 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        pendingImport?.let { incoming ->
+        pendingImport?.let { (incoming, inc) ->
             androidx.compose.runtime.CompositionLocalProvider(LocalLang provides data.settings.lang) {
                 com.carnet.app.ui.CarnetTheme {
                     val fr = data.settings.lang == "fr"
@@ -182,7 +192,7 @@ class MainActivity : ComponentActivity() {
                         else "The backup has $n entries. Everything currently in the app will be replaced.",
                         confirm = if (fr) "Remplacer" else "Replace",
                         onConfirm = {
-                            repo.replaceWith(incoming.copy(settings = incoming.settings.copy(onboarded = true)))
+                            repo.replaceWith(incoming.copy(settings = incoming.settings.copy(onboarded = true)), inc)
                             pendingImport = null
                             toast(data.settings.lang, "Backup restored", "Sauvegarde restaurée")
                         },

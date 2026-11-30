@@ -6,7 +6,7 @@
 
 <p align="center">
   An Android maintenance log for a 2014 BMW 320d (F30, N47 diesel, ZF 8-speed automatic).<br>
-  Distance-based service reminders, fuel tracking, tyres, documents and a model-specific advice guide.
+  Distance-based service reminders, fuel tracking, tyres, documents, photos and a model-specific advice guide.
 </p>
 
 ---
@@ -21,6 +21,7 @@
   - [Maintenance schedule](#maintenance-schedule)
   - [Reminders](#reminders)
   - [Entries](#entries)
+  - [Photos](#photos)
   - [Fuel consumption and statistics](#fuel-consumption-and-statistics)
   - [Tyres](#tyres)
   - [Documents](#documents)
@@ -42,17 +43,17 @@
 |:---:|:---:|:---:|:---:|
 | <img src="docs/screenshots/01-overview.png" width="200"> | <img src="docs/screenshots/03-schedule.png" width="200"> | <img src="docs/screenshots/04-car.png" width="200"> | <img src="docs/screenshots/05-advice.png" width="200"> |
 
-| Oil change entry | Tyre entry | First launch | Overview (French) |
+| Oil change entry | Entry with photos | First launch | Overview (French) |
 |:---:|:---:|:---:|:---:|
-| <img src="docs/screenshots/09-form-oil.png" width="200"> | <img src="docs/screenshots/12-form-tyres.png" width="200"> | <img src="docs/screenshots/08-onboarding.png" width="200"> | <img src="docs/screenshots/02-overview-fr.png" width="200"> |
+| <img src="docs/screenshots/09-form-oil.png" width="200"> | <img src="docs/screenshots/13-form-photos.png" width="200"> | <img src="docs/screenshots/08-onboarding.png" width="200"> | <img src="docs/screenshots/02-overview-fr.png" width="200"> |
 
-Screenshots use sample fuel, tyre and document data.
+Screenshots use sample data and placeholder images.
 
 ---
 
 ## Install
 
-1. Download [`release/BMW-Maintenance-v1.3.apk`](release/BMW-Maintenance-v1.3.apk) on the phone.
+1. Download [`release/BMW-Maintenance-v1.4.apk`](release/BMW-Maintenance-v1.4.apk) on the phone.
 2. Open it and allow installation from that source when Android asks.
 3. On first launch, enter the current odometer reading and, optionally, the odometer at the last gearbox service.
 4. Allow notifications so reminders can be delivered.
@@ -73,9 +74,10 @@ Updates install over the previous version and keep all data, provided they are s
 | **My car** | Vehicle details, front and rear tyre sets, insurance / technical inspection / vignette expiry dates |
 | **Advice** | Guide to the known weak points and good practice for this model |
 | **Entries** | Fuel, oil change, service / repair, tyres, paperwork |
+| **Photos** | Camera or gallery pictures on any entry, full-screen viewer with zoom |
 | **Reminders** | Distance-based heads-ups for maintenance, date-based reminders for documents, weekly odometer prompt |
 | **Language** | English and French, switchable at any time |
-| **Backup** | Export and import of all data as a JSON file |
+| **Backup** | Export and import of all data and photos as a .zip file; entries files can be merged |
 
 Interface: dark theme with BMW blue accents, large-title pages, translucent tab bar, bottom sheets for entry forms, spring-based motion and press feedback.
 
@@ -149,6 +151,17 @@ All entries have a date, optional cost (MAD), garage and notes. Tap any history 
 | Tyres | Action (new, rotation, alignment, tread check), axle, brand and model, size, DOT code, tread depth, cost |
 | Paperwork | Document (insurance, technical inspection, vignette), valid-until date, cost |
 
+### Photos
+
+Any entry can hold photos — receipts, invoices, parts, damage — including entries created before this feature existed.
+
+- Open an entry (from **History**, or **+** for a new one) and use **Camera** or **Gallery** in the *Photos* section. Up to 10 photos can be picked at once from the gallery.
+- Photos are stored in the app's private storage, turned upright according to the camera orientation and reduced to 2048 px on the long edge (JPEG, quality 85), which keeps receipts legible at a few hundred KB each.
+- Tap a photo to open the full-screen viewer: swipe between photos, pinch or double-tap to zoom, tap to show or hide controls, **Remove photo** to take it off the entry.
+- Changes apply when the entry is saved. **Cancel** discards photos added in that session; photos removed from a saved entry are deleted from storage on save.
+- Deleting an entry deletes its photos. Files no longer referenced by any entry are cleaned up when the app starts.
+- History rows show up to four thumbnails per entry.
+
 ### Fuel consumption and statistics
 
 Consumption uses the **full-to-full** method:
@@ -196,9 +209,9 @@ English and French cover the whole interface, the advice guide, item names and n
 ### Data and backup
 
 - All data stays on the device, in a single JSON file in the app's private storage. No account or network access is used.
-- **Settings → Export backup** saves a `bmw-maintenance-backup-YYYY-MM-DD.json` file to any location (Drive, Downloads, USB storage).
-- **Settings → Import backup** reads such a file and, after confirmation, **replaces** all current data.
-- **Settings → Add entries from file** reads an entries file (or a backup) and **adds** its entries to the current data, after showing how many are new and how many are updates. An entry whose `id` already exists is replaced, so importing the same file twice does not create duplicates.
+- **Settings → Export backup** saves a `bmw-maintenance-backup-YYYY-MM-DD.zip` file to any location (Drive, Downloads, USB storage). It contains `data.json` and a `photos/` folder with every photo used by an entry.
+- **Settings → Import backup** reads a `.zip` backup (or a `.json` backup from versions 1.0–1.3) and, after confirmation, **replaces** all current data and photos.
+- **Settings → Add entries from file** reads an entries file, a `.json` backup or a `.zip` backup and **adds** its entries to the current data, after showing how many are new and how many are updates. An entry whose `id` already exists is replaced, so importing the same file twice does not create duplicates. Photos from a `.zip` are added with their entries. If the incoming entry has no photos, the photos already attached to that entry are kept.
 - Backups from older versions are completed automatically with any built-in items they lack.
 
 ### Entries file format
@@ -257,6 +270,7 @@ A bare JSON array of entries, or a full backup file, is also accepted.
 | `axle` | `TYRES` | `FRONT`, `REAR`, `BOTH` |
 | `tyreBrand`, `tyreSize`, `tyreDot`, `treadMm` | `TYRES` | `tyreDot` is the last four digits (week + year) |
 | `paperKind`, `validUntil` | `PAPER` | `INSURANCE`, `INSPECTION`, `VIGNETTE`; `validUntil` as `YYYY-MM-DD` |
+| `photos` | all | File names under `photos/` in a `.zip`. Omit in plain JSON entries files |
 
 Schedule item ids: `oil`, `timing_chain`, `egr`, `dpf`, `air_filter`, `fuel_filter`, `cabin_filter`, `gearbox`, `brake_fluid`, `front_pads`, `rear_pads`, `discs`, `silentblocs`, `alignment`, `rotation`, `coolant`, `belt`, `glow_plugs`, `diff_oil`, `battery`.
 
@@ -302,7 +316,7 @@ echo "sdk.dir=/path/to/android-sdk" > local.properties
 # Debug build
 ./gradlew :app:assembleDebug
 
-# Unit tests (schedule, reminders, fuel, tyres, backup)
+# Unit tests (schedule, reminders, fuel, tyres, backup, photos)
 ./gradlew :app:testDebugUnitTest
 
 # Re-render screenshots into app/build/shots (Robolectric + Roborazzi)
@@ -320,7 +334,7 @@ keyPassword=…
 
 Then run `./gradlew :app:assembleRelease`. Without this file, the release build is produced unsigned.
 
-**Stack:** Kotlin 2.0, Jetpack Compose (Material 3), kotlinx.serialization, WorkManager. Release builds use R8 code shrinking.
+**Stack:** Kotlin 2.0, Jetpack Compose (Material 3), kotlinx.serialization, WorkManager, AndroidX ExifInterface. Release builds use R8 code shrinking.
 
 ---
 
@@ -333,7 +347,8 @@ app/src/main/java/com/carnet/app/
 │   ├── Model.kt             Entry, ScheduleItem, Settings, AppData
 │   ├── Catalog.kt           Built-in items, intervals, tips; pre-loaded history
 │   ├── Advice.kt            Advice guide content (EN/FR)
-│   └── Repo.kt              JSON storage, export and import
+│   ├── Photos.kt            Photo storage, decoding, zip backup read/write
+│   └── Repo.kt              JSON storage, save/delete, export and import
 ├── logic/
 │   ├── Engine.kt            Mileage estimate, statuses, reminders, fuel, tyres, statistics
 │   └── Fmt.kt               Number, distance, currency and date formatting
@@ -347,11 +362,13 @@ app/src/main/java/com/carnet/app/
     ├── Schedule.kt          Maintenance tab, item detail, custom items
     ├── Car.kt               My car tab and advice tab
     ├── Forms.kt             Bottom sheets, entry forms, odometer, date picker
+    ├── PhotoUi.kt           Photo strip, thumbnails, full-screen viewer
     ├── Settings.kt          Settings, history, first launch
     └── Labels.kt            Icons, colours and titles per entry type
 
 app/src/test/java/com/carnet/app/
 ├── EngineTest.kt            14 logic tests
+├── PhotoBackupTest.kt       5 photo and zip backup tests
 └── ScreenshotTest.kt        Rendered screen captures
 
 release/                     Signed APK
@@ -364,7 +381,7 @@ The package name `com.carnet.app` is kept so that new versions install over exis
 
 ## Known limitations
 
-- Verified with unit tests and rendered screenshots. Notification delivery, the system date picker and the backup file picker have not been tested on a physical device.
+- Verified with unit tests and rendered screenshots. Notification delivery, the system date picker, the camera, the photo picker, the photo viewer gestures and the backup file picker have not been tested on a physical device.
 - Maintenance reminders are distance-based only. Items that age with time (brake fluid, coolant) need attention if the car is driven little.
 - Costs are recorded in MAD only.
 
