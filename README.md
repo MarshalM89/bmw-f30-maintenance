@@ -53,7 +53,7 @@ Screenshots use sample data and placeholder images.
 
 ## Install
 
-1. Download [`release/BMW-Maintenance-v1.4.apk`](release/BMW-Maintenance-v1.4.apk) on the phone.
+1. Download [`release/BMW-Maintenance-v1.5.apk`](release/BMW-Maintenance-v1.5.apk) on the phone.
 2. Open it and allow installation from that source when Android asks.
 3. On first launch, enter the current odometer reading and, optionally, the odometer at the last gearbox service.
 4. Allow notifications so reminders can be delivered.
@@ -157,7 +157,7 @@ Any entry can hold photos — receipts, invoices, parts, damage — including en
 
 - Open an entry (from **History**, or **+** for a new one) and use **Camera** or **Gallery** in the *Photos* section. Up to 10 photos can be picked at once from the gallery.
 - Photos are stored in the app's private storage, turned upright according to the camera orientation and reduced to 2048 px on the long edge (JPEG, quality 85), which keeps receipts legible at a few hundred KB each.
-- Tap a photo to open the full-screen viewer: swipe between photos, pinch or double-tap to zoom, tap to show or hide controls, **Remove photo** to take it off the entry.
+- Tap a photo to open the full-screen viewer: swipe between photos, pinch or double-tap to zoom, tap to show or hide controls. The trash button (top right) or **Remove photo** (bottom) takes it off the entry.
 - Changes apply when the entry is saved. **Cancel** discards photos added in that session; photos removed from a saved entry are deleted from storage on save.
 - Deleting an entry deletes its photos. Files no longer referenced by any entry are cleaned up when the app starts.
 - History rows show up to four thumbnails per entry.

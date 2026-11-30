@@ -21,15 +21,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -139,7 +135,7 @@ fun PhotoViewer(names: List<String>, start: Int, onDismiss: () -> Unit, onRemove
     var zoomed by remember { mutableStateOf(false) }
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { shown = true }
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = true)) {
         AnimatedVisibility(
             visible = shown,
             enter = fadeIn(tween(160)) + scaleIn(spring(dampingRatio = 1f, stiffness = Spring.StiffnessMediumLow), initialScale = 0.94f),
@@ -150,21 +146,25 @@ fun PhotoViewer(names: List<String>, start: Int, onDismiss: () -> Unit, onRemove
                     ZoomableImage(names[page], onTap = { chrome = !chrome }, onZoomChange = { if (page == pager.currentPage) zoomed = it })
                 }
                 val ca by animateFloatAsState(if (chrome) 1f else 0f, tween(160), label = "chrome")
-                val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-                val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                 Row(
-                    Modifier.fillMaxWidth().graphicsLayer { alpha = ca }.background(Color.Black.copy(alpha = 0.45f))
-                        .padding(top = top).height(52.dp).padding(horizontal = 12.dp),
+                    Modifier.fillMaxWidth().graphicsLayer { alpha = ca }.background(Color.Black.copy(alpha = 0.55f))
+                        .height(56.dp).padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(Modifier.size(40.dp).clip(CircleShape).pressScale(onDismiss, enabled = chrome), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(44.dp).clip(CircleShape).pressScale(onDismiss, enabled = chrome), contentAlignment = Alignment.Center) {
                         Icon(Icons.Rounded.Close, tr("Close", "Fermer"), tint = Color.White)
                     }
                     Text("${pager.currentPage + 1} / ${names.size}", style = T.headline.copy(color = Color.White), modifier = Modifier.weight(1f).padding(start = 8.dp))
+                    if (onRemove != null) {
+                        Box(
+                            Modifier.size(44.dp).clip(CircleShape).pressScale({ onRemove(names[pager.currentPage]) }, enabled = chrome),
+                            contentAlignment = Alignment.Center,
+                        ) { Icon(Icons.Rounded.Delete, tr("Remove photo", "Retirer la photo"), tint = C.red) }
+                    }
                 }
                 if (onRemove != null) {
                     Row(
-                        Modifier.align(Alignment.BottomCenter).padding(bottom = bottom + 24.dp).graphicsLayer { alpha = ca }
+                        Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp).graphicsLayer { alpha = ca }
                             .clip(CircleShape).background(Color(0xFF2A2D33).copy(alpha = 0.9f))
                             .pressScale({ onRemove(names[pager.currentPage]) }, enabled = chrome)
                             .padding(horizontal = 18.dp, vertical = 10.dp),

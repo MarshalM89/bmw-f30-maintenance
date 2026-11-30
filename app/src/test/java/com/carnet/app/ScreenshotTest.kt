@@ -86,6 +86,12 @@ class ScreenshotTest {
         val e = sample().entries.first { it.id == "h" }
         form(Sheet.Form(EntryType.SERVICE, e)); shot("13-form-photos")
     }
+    @Test fun photoViewer() {
+        samplePhotos()
+        rule.setContent { Wrap { com.carnet.app.ui.PhotoViewer(listOf("p1.jpg", "p2.jpg", "p3.jpg"), 1, onDismiss = {}, onRemove = {}) } }
+        rule.waitForIdle()
+        com.github.takahirom.roborazzi.captureScreenRoboImage("build/shots/14-viewer.png")
+    }
     @Test fun overview() { samplePhotos(); rule.setContent { CarnetRoot(sample(), today, NoActions) }; shot("01-overview") }
     @Test fun overviewFr() { rule.setContent { CarnetRoot(sample("fr"), today, NoActions) }; shot("02-overview-fr") }
     @Test fun schedule() { rule.setContent { Wrap { CarnetMain(sample(), today, NoActions, startTab = 1) } }; shot("03-schedule") }

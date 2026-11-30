@@ -85,7 +85,7 @@ fun SettingsScreen(data: AppData, actions: Actions, onBack: () -> Unit) {
         }
         item {
             Spacer(Modifier.height(24.dp))
-            Text("BMW Maintenance 1.4 · ${data.entries.count { it.type != EntryType.ODOMETER }} " + tr("entries", "entrées"), style = T.caption, modifier = Modifier.padding(start = 4.dp))
+            Text("BMW Maintenance 1.5 · ${data.entries.count { it.type != EntryType.ODOMETER }} " + tr("entries", "entrées"), style = T.caption, modifier = Modifier.padding(start = 4.dp))
         }
     }
 }
