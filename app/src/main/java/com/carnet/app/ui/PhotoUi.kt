@@ -21,6 +21,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -164,7 +167,9 @@ fun PhotoViewer(names: List<String>, start: Int, onDismiss: () -> Unit, onRemove
                 }
                 if (onRemove != null) {
                     Row(
-                        Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp).graphicsLayer { alpha = ca }
+                        Modifier.align(Alignment.BottomCenter)
+                            .padding(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 96.dp)
+                            .graphicsLayer { alpha = ca }
                             .clip(CircleShape).background(Color(0xFF2A2D33).copy(alpha = 0.9f))
                             .pressScale({ onRemove(names[pager.currentPage]) }, enabled = chrome)
                             .padding(horizontal = 18.dp, vertical = 10.dp),

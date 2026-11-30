@@ -53,7 +53,7 @@ Screenshots use sample data and placeholder images.
 
 ## Install
 
-1. Download [`release/BMW-Maintenance-v1.5.apk`](release/BMW-Maintenance-v1.5.apk) on the phone.
+1. Download [`release/BMW-Maintenance-v1.6.apk`](release/BMW-Maintenance-v1.6.apk) on the phone.
 2. Open it and allow installation from that source when Android asks.
 3. On first launch, enter the current odometer reading and, optionally, the odometer at the last gearbox service.
 4. Allow notifications so reminders can be delivered.
